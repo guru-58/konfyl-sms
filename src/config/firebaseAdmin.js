@@ -2,6 +2,7 @@ import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import logger from '../utils/logger.js';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 
 let db;
@@ -18,6 +19,11 @@ try {
       if (serviceAccount?.private_key) {
         serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
       }
+      if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+        const tmpCredPath = path.join(os.tmpdir(), 'konfyl-firebase-sa.json');
+        fs.writeFileSync(tmpCredPath, JSON.stringify(serviceAccount), { mode: 0o600 });
+        process.env.GOOGLE_APPLICATION_CREDENTIALS = tmpCredPath;
+      }
     } catch (parseErr) {
       logger.error('CRITICAL: Failed to parse FIREBASE_SERVICE_ACCOUNT_JSON as JSON.', parseErr);
       process.exit(1);
@@ -28,6 +34,9 @@ try {
       if (fs.existsSync(resolvedPath)) {
         const raw = fs.readFileSync(resolvedPath, 'utf8');
         serviceAccount = JSON.parse(raw);
+        if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+          process.env.GOOGLE_APPLICATION_CREDENTIALS = resolvedPath;
+        }
         logger.info(`Loaded Firebase credentials from file: ${resolvedPath}`);
       } else {
         logger.error(`CRITICAL: Credentials file not found at: ${resolvedPath}`);
