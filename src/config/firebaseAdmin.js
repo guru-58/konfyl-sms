@@ -15,6 +15,9 @@ try {
   if (serviceAccountJson) {
     try {
       serviceAccount = JSON.parse(serviceAccountJson);
+      if (serviceAccount?.private_key) {
+        serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
+      }
     } catch (parseErr) {
       logger.error('CRITICAL: Failed to parse FIREBASE_SERVICE_ACCOUNT_JSON as JSON.', parseErr);
       process.exit(1);
@@ -72,14 +75,16 @@ try {
   const getLazyDb = () => {
     if (!lazyDb) {
       lazyDb = getFirestore(app);
-      lazyDb.settings({ ignoreUndefinedProperties: true });
+      lazyDb.settings({ ignoreUndefinedProperties: true, preferRest: true });
     }
     return lazyDb;
   };
 
   db = new Proxy({}, {
     get(target, prop) {
-      return getLazyDb()[prop];
+      const targetDb = getLazyDb();
+      const value = targetDb[prop];
+      return typeof value === 'function' ? value.bind(targetDb) : value;
     }
   });
 } catch (err) {
