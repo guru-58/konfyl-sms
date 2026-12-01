@@ -21,6 +21,7 @@ import crmScopedRoutes from './src/routes/crmScopedRoutes.js';
 import crmTourPlanRoutes from './src/routes/crmTourPlanRoutes.js';
 
 const app = express();
+app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5000;
 
 // Enquiries are processed in-memory and sent via email. No database storage is configured.

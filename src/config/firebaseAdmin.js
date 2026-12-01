@@ -75,7 +75,17 @@ try {
   const getLazyDb = () => {
     if (!lazyDb) {
       lazyDb = getFirestore(app);
-      lazyDb.settings({ ignoreUndefinedProperties: true, preferRest: true });
+      const settings = { ignoreUndefinedProperties: true, preferRest: true };
+      if (serviceAccount?.client_email && serviceAccount?.private_key) {
+        settings.credentials = {
+          client_email: serviceAccount.client_email,
+          private_key: serviceAccount.private_key,
+        };
+        if (serviceAccount.project_id) {
+          settings.projectId = serviceAccount.project_id;
+        }
+      }
+      lazyDb.settings(settings);
     }
     return lazyDb;
   };
