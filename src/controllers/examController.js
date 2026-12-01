@@ -1,8 +1,8 @@
-import { collection, getDocs, addDoc, doc, setDoc, deleteDoc, query, where } from 'firebase/firestore';
-import { db } from '../config/firebase.js';
+import { db } from '../config/firebaseAdmin.js';
+
 export const getExams = async (req, res) => {
   try {
-    const querySnapshot = await getDocs(collection(db, 'exams'));
+    const querySnapshot = await db.collection('exams').get();
     let list = [];
     querySnapshot.forEach(doc => {
       list.push({ id: doc.id, ...doc.data() });
@@ -42,7 +42,7 @@ export const createExam = async (req, res) => {
   }
 
   try {
-    const examDocRef = await addDoc(collection(db, 'exams'), {
+    const examDocRef = await db.collection('exams').add({
       title,
       description,
       questions,
@@ -64,8 +64,8 @@ export const updateExam = async (req, res) => {
   const { title, description, questions, examDate, passingPercentage } = req.body;
 
   try {
-    const docRef = doc(db, 'exams', id);
-    await setDoc(docRef, {
+    const docRef = db.collection('exams').doc(id);
+    await docRef.set({
       title,
       description,
       questions,
@@ -86,15 +86,14 @@ export const deleteExam = async (req, res) => {
 
   try {
     // Cascade: delete all results that belong to this exam
-    const resultsQuery = query(collection(db, 'results'), where('examId', '==', id));
-    const resultsSnapshot = await getDocs(resultsQuery);
+    const resultsSnapshot = await db.collection('results').where('examId', '==', id).get();
     const deleteResultPromises = resultsSnapshot.docs.map(resultDoc =>
-      deleteDoc(doc(db, 'results', resultDoc.id))
+      db.collection('results').doc(resultDoc.id).delete()
     );
     await Promise.all(deleteResultPromises);
 
     // Then delete the exam itself
-    await deleteDoc(doc(db, 'exams', id));
+    await db.collection('exams').doc(id).delete();
 
     res.status(200).json({
       message: 'Exam and all related results deleted successfully.',

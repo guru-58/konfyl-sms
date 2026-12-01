@@ -1,7 +1,6 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { collection, query, where, getDocs, addDoc, doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
-import { db } from '../config/firebase.js';
+import { db } from '../config/firebaseAdmin.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'konfyl-jwt-default-secret-key-98765';
 
@@ -27,16 +26,14 @@ export const signup = async (req, res) => {
 
   try {
     // Check if email already exists
-    const q = query(collection(db, 'users'), where('email', '==', email.toLowerCase()));
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await db.collection('users').where('email', '==', email.toLowerCase()).get();
     if (!querySnapshot.empty) {
       return res.status(400).json({ error: 'Email already registered.' });
     }
 
     // Verify employeeCode is unique if provided
     if (employeeCode) {
-      const qCode = query(collection(db, 'users'), where('employeeCode', '==', employeeCode.toUpperCase().trim()));
-      const codeSnapshot = await getDocs(qCode);
+      const codeSnapshot = await db.collection('users').where('employeeCode', '==', employeeCode.toUpperCase().trim()).get();
       if (!codeSnapshot.empty) {
         return res.status(400).json({ error: 'Employee code already exists.' });
       }
@@ -62,7 +59,7 @@ export const signup = async (req, res) => {
     };
 
     // Create user document in Firestore
-    const userDocRef = await addDoc(collection(db, 'users'), userPayload);
+    const userDocRef = await db.collection('users').add(userPayload);
 
     const userProfile = {
       id: userDocRef.id,
@@ -93,8 +90,7 @@ export const login = async (req, res) => {
 
   try {
     // Find user in Firestore
-    const q = query(collection(db, 'users'), where('email', '==', email.toLowerCase()));
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await db.collection('users').where('email', '==', email.toLowerCase()).get();
     
     if (querySnapshot.empty) {
       return res.status(401).json({ error: 'Invalid email or password.' });
@@ -147,11 +143,11 @@ export const changePassword = async (req, res) => {
 
   try {
     const userId = req.user.id;
-    const userDocRef = doc(db, 'users', userId);
+    const userDocRef = db.collection('users').doc(userId);
     
-    // We fetch user doc using getDoc to verify current password
-    const userDocSnap = await getDoc(userDocRef);
-    if (!userDocSnap.exists()) {
+    // We fetch user doc using get() to verify current password
+    const userDocSnap = await userDocRef.get();
+    if (!userDocSnap.exists) {
       return res.status(404).json({ error: 'User not found.' });
     }
 
@@ -167,7 +163,7 @@ export const changePassword = async (req, res) => {
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
     // Save to Firestore
-    await setDoc(userDocRef, {
+    await userDocRef.set({
       password: hashedPassword,
       changeForcePassword: false
     }, { merge: true });
@@ -201,8 +197,8 @@ export const deleteUser = async (req, res) => {
   const { id } = req.params;
 
   try {
-    const userDocRef = doc(db, 'users', id);
-    await deleteDoc(userDocRef);
+    const userDocRef = db.collection('users').doc(id);
+    await userDocRef.delete();
     res.status(200).json({ message: 'User deleted successfully.' });
   } catch (err) {
     console.error('Delete user error:', err);
@@ -230,15 +226,14 @@ export const updateUser = async (req, res) => {
   try {
     // Verify employeeCode unique if changed
     if (employeeCode) {
-      const qCode = query(collection(db, 'users'), where('employeeCode', '==', employeeCode.toUpperCase().trim()));
-      const codeSnapshot = await getDocs(qCode);
+      const codeSnapshot = await db.collection('users').where('employeeCode', '==', employeeCode.toUpperCase().trim()).get();
       const conflicts = codeSnapshot.docs.filter(doc => doc.id !== id);
       if (conflicts.length > 0) {
         return res.status(400).json({ error: 'Employee code is already assigned to another user.' });
       }
     }
 
-    const userDocRef = doc(db, 'users', id);
+    const userDocRef = db.collection('users').doc(id);
     const updatePayload = {
       name,
       email: email.toLowerCase(),
@@ -252,7 +247,7 @@ export const updateUser = async (req, res) => {
       currentHeadquartersId: currentHeadquartersId || null
     };
 
-    await setDoc(userDocRef, updatePayload, { merge: true });
+    await userDocRef.set(updatePayload, { merge: true });
 
     res.status(200).json({ id, ...updatePayload });
   } catch (err) {
@@ -265,10 +260,10 @@ export const resetUserPassword = async (req, res) => {
   const { id } = req.params;
 
   try {
-    const userDocRef = doc(db, 'users', id);
+    const userDocRef = db.collection('users').doc(id);
     const hashedPassword = await bcrypt.hash('Welcome@123', 10);
 
-    await setDoc(userDocRef, {
+    await userDocRef.set({
       password: hashedPassword,
       changeForcePassword: true
     }, { merge: true });

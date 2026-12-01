@@ -1,5 +1,4 @@
-import { collection, query, where, getDocs, addDoc, doc, deleteDoc } from 'firebase/firestore';
-import { db } from '../config/firebase.js';
+import { db } from '../config/firebaseAdmin.js';
 
 export const saveResult = async (req, res) => {
   const { examId, examTitle, score, correctAnswersCount, totalQuestionsCount, answers } = req.body;
@@ -10,12 +9,10 @@ export const saveResult = async (req, res) => {
 
   try {
     // Check if result already exists for this MR & Exam to prevent duplicates
-    const checkQuery = query(
-      collection(db, 'results'),
-      where('mrEmail', '==', req.user.email),
-      where('examId', '==', examId)
-    );
-    const checkSnapshot = await getDocs(checkQuery);
+    const checkSnapshot = await db.collection('results')
+      .where('mrEmail', '==', req.user.email)
+      .where('examId', '==', examId)
+      .get();
     if (!checkSnapshot.empty) {
       return res.status(400).json({ error: 'You have already submitted answers for this exam.' });
     }
@@ -33,7 +30,7 @@ export const saveResult = async (req, res) => {
       completedAt: new Date().toISOString()
     };
 
-    const docRef = await addDoc(collection(db, 'results'), resultDoc);
+    const docRef = await db.collection('results').add(resultDoc);
     res.status(201).json({ id: docRef.id, ...resultDoc });
   } catch (err) {
     console.error('Error saving exam result:', err);
@@ -43,11 +40,9 @@ export const saveResult = async (req, res) => {
 
 export const getMRResults = async (req, res) => {
   try {
-    const q = query(
-      collection(db, 'results'),
-      where('mrEmail', '==', req.user.email)
-    );
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await db.collection('results')
+      .where('mrEmail', '==', req.user.email)
+      .get();
     const list = [];
     querySnapshot.forEach(doc => {
       list.push({ id: doc.id, ...doc.data() });
@@ -64,7 +59,7 @@ export const getMRResults = async (req, res) => {
 
 export const getAllResults = async (req, res) => {
   try {
-    const querySnapshot = await getDocs(collection(db, 'results'));
+    const querySnapshot = await db.collection('results').get();
     const list = [];
     querySnapshot.forEach(doc => {
       list.push({ id: doc.id, ...doc.data() });
@@ -80,9 +75,7 @@ export const getAllResults = async (req, res) => {
 
 export const getAllMRs = async (req, res) => {
   try {
-    // Use Admin SDK so document IDs are consistent with what crmAssignmentService looks up
-    const { db: adminDb } = await import('../config/firebaseAdmin.js');
-    const snapshot = await adminDb.collection('users')
+    const snapshot = await db.collection('users')
       .where('role', 'in', ['mr', 'rsm', 'zsm'])
       .get();
     const list = [];
@@ -114,8 +107,7 @@ export const getAllMRs = async (req, res) => {
 export const deleteResult = async (req, res) => {
   const { id } = req.params;
   try {
-    const resultDocRef = doc(db, 'results', id);
-    await deleteDoc(resultDocRef);
+    await db.collection('results').doc(id).delete();
     res.status(200).json({ message: 'Result attempt deleted successfully.' });
   } catch (err) {
     console.error('Delete result error:', err);
