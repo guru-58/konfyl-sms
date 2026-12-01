@@ -8,13 +8,14 @@ import logger from '../utils/logger.js';
 export const helmetMiddleware = helmet();
 
 // 2. CORS Middleware Config
-const defaultCorsOrigins = 'http://localhost:5173,https://konfyl.com,https://www.konfyl.com';
-const allowedOrigins = Array.isArray(process.env.CORS_ORIGIN)
+const defaultCorsOrigins = ['http://localhost:5173', 'https://konfyl.com', 'https://www.konfyl.com'];
+const envCorsOrigins = Array.isArray(process.env.CORS_ORIGIN)
   ? process.env.CORS_ORIGIN
-  : String(process.env.CORS_ORIGIN || defaultCorsOrigins)
+  : String(process.env.CORS_ORIGIN || '')
       .split(',')
       .map(origin => origin.trim())
       .filter(Boolean);
+const allowedOrigins = Array.from(new Set([...defaultCorsOrigins, ...envCorsOrigins]));
 
 export const corsMiddleware = cors({
   origin: (origin, callback) => {
